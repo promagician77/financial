@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bsmart Finance — Multi-Entity Consolidation Engine</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0a0c10; --surface: #12151c; --surface2: #1a1e28; --surface3: #222733;
+  --border: #252a36; --border2: #2f3545;
+  --text: #e0e2e8; --text2: #a0a4b0; --text3: #6c7086;
+  --green: #34d399; --green-bg: rgba(52,211,153,0.08); --green2: #10b981;
+  --red: #f87171; --red-bg: rgba(248,113,113,0.08);
+  --yellow: #fbbf24; --yellow-bg: rgba(251,191,36,0.08);
+  --blue: #818cf8; --blue-bg: rgba(129,140,248,0.1);
+  --pink: #f472b6; --pink-bg: rgba(244,114,182,0.1);
+  --amber: #fbbf24; --amber-bg: rgba(251,191,36,0.1);
+  --teal: #2dd4bf; --teal-bg: rgba(45,212,191,0.1);
+  --accent: #818cf8; --accent-bg: rgba(129,140,248,0.12);
+  --mono: 'IBM Plex Mono', monospace; --sans: 'Inter', system-ui, sans-serif;
+  --sidebar-w: 220px; --topbar-h: 52px;
+  --radius: 8px; --radius-sm: 5px;
+}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]){
+  --bg:#f3f4f7;--surface:#fff;--surface2:#f8f9fb;--surface3:#eef0f4;
+  --border:#dde0e8;--border2:#ccd0da;--text:#1a1d27;--text2:#4b5060;--text3:#6b7280;
+}}
+:root[data-theme="dark"]{--bg:#0a0c10}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);font-size:13px;line-height:1.45;overflow:hidden}
+
+/* Layout */
+.layout{display:flex;height:100%}
+.sidebar{width:var(--sidebar-w);background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;overflow-y:auto}
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.topbar{height:var(--topbar-h);background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 20px;gap:16px;flex-shrink:0}
+.content{flex:1;overflow-y:auto;padding:20px}
+
+/* Sidebar */
+.logo{padding:16px 18px;font-weight:700;font-size:15px;letter-spacing:-0.03em;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.logo span{font-size:18px}
+.nav-section{padding:12px 0}
+.nav-label{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:0.08em;padding:4px 18px 6px;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 18px;color:var(--text2);font-size:12px;font-weight:500;cursor:pointer;transition:all 0.12s;border-left:2px solid transparent}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{color:var(--accent);background:var(--accent-bg);border-left-color:var(--accent);font-weight:600}
+.nav-icon{width:18px;text-align:center;font-size:14px}
+
+/* Topbar */
+.topbar-title{font-weight:600;font-size:13px}
+.topbar-sep{width:1px;height:24px;background:var(--border)}
+.entity-pills{display:flex;gap:4px}
+.entity-pill{padding:3px 10px;border-radius:20px;font-size:10px;font-weight:600;font-family:var(--mono);cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text3);transition:all 0.12s}
+.entity-pill.active{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+.entity-pill.us{--ec:var(--blue);--eb:var(--blue-bg)}.entity-pill.uk{--ec:var(--pink);--eb:var(--pink-bg)}
+.entity-pill.de{--ec:var(--amber);--eb:var(--amber-bg)}.entity-pill.jp{--ec:var(--green);--eb:var(--green-bg)}
+.entity-pill.active.us,.entity-pill.active.uk,.entity-pill.active.de,.entity-pill.active.jp{border-color:var(--ec);color:var(--ec);background:var(--eb)}
+.period-select{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);padding:5px 10px;font-family:var(--mono);font-size:11px;outline:none}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+.status-text{font-size:11px;color:var(--text3);font-family:var(--mono)}
+
+/* Cards */
+.page{display:none}.page.active{display:block}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:1fr 1fr 1fr}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g5{grid-template-columns:repeat(5,1fr)}
+.g23{grid-template-columns:2fr 1fr}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.card-hdr{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.card-hdr h3{font-size:12px;font-weight:700;letter-spacing:-0.01em}
+.card-tag{font-size:9px;font-family:var(--mono);color:var(--accent);font-weight:600;letter-spacing:0.02em}
+.card-body{padding:14px 16px}
+
+/* Stats */
+.stats{display:grid;gap:10px;margin-bottom:16px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px}
+.stat-label{font-size:10px;color:var(--text3);font-weight:500;margin-bottom:4px}
+.stat-val{font-size:24px;font-weight:700;font-family:var(--mono);letter-spacing:-0.03em}
+.stat-sub{font-size:10px;margin-top:3px;font-family:var(--mono)}
+.stat-sub.up{color:var(--green)}.stat-sub.dn{color:var(--red)}
+
+/* Tables */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:11px;white-space:nowrap}
+thead th{padding:7px 12px;text-align:left;font-size:9px;font-weight:700;color:var(--text3);letter-spacing:0.05em;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--surface)}
+thead th.r{text-align:right}
+tbody td{padding:6px 12px;border-bottom:1px solid var(--border)}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:var(--surface2)}
+td.r{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--mono);font-weight:500}
+td.lbl{font-weight:600}
+td.indent{padding-left:28px}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.section-row td{font-size:9px;font-weight:700;color:var(--text3);letter-spacing:0.05em;background:var(--surface2);padding:5px 12px;text-transform:uppercase}
+.total-row td{font-weight:700;background:var(--surface2);border-top:2px solid var(--border2)}
+.subtotal-row td{font-weight:600;border-top:1px solid var(--border2)}
+
+/* Badges */
+.badge{display:inline-flex;padding:2px 8px;border-radius:20px;font-size:9px;font-weight:700;font-family:var(--mono)}
+.badge-us{background:var(--blue-bg);color:var(--blue)}
+.badge-uk{background:var(--pink-bg);color:var(--pink)}
+.badge-de{background:var(--amber-bg);color:var(--amber)}
+.badge-jp{background:var(--green-bg);color:var(--green)}
+.badge-elim{background:var(--red-bg);color:var(--red)}
+.badge-cons{background:rgba(168,85,247,0.12);color:#a78bfa}
+.badge-ok{background:var(--green-bg);color:var(--green)}
+.badge-warn{background:var(--yellow-bg);color:var(--yellow)}
+.badge-err{background:var(--red-bg);color:var(--red)}
+
+/* Quality indicators */
+.qi{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-family:var(--mono);font-weight:600}
+.qi-ok{color:var(--green)}.qi-warn{color:var(--yellow)}.qi-err{color:var(--red)}
+.qi-dot{width:6px;height:6px;border-radius:50%}
+
+/* Charts */
+.chart-wrap{position:relative;height:220px;padding:10px}
+.chart-wrap-lg{height:280px}
+.chart-wrap canvas{width:100%!important;height:100%!important}
+
+/* Variance */
+.var-bar{display:flex;align-items:center;gap:6px}
+.var-fill{height:5px;border-radius:3px;min-width:2px}
+
+/* Responsive */
+@media(max-width:900px){
+  .sidebar{width:60px}.nav-item span,.nav-label,.logo-text{display:none}
+  .logo{justify-content:center;padding:16px 8px}
+  .g2,.g3,.g4,.g5,.g23{grid-template-columns:1fr}
+  .topbar{padding:0 12px;gap:8px;overflow-x:auto}
+}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="logo"><span>📊</span><span class="logo-text">Bsmart Finance</span></div>
+  <div class="nav-section">
+    <div class="nav-label">Overview</div>
+    <div class="nav-item active" onclick="nav(0)"><span class="nav-icon">⬡</span><span>Dashboard</span></div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Financial Statements</div>
+    <div class="nav-item" onclick="nav(1)"><span class="nav-icon">◧</span><span>Consolidated P&L</span></div>
+    <div class="nav-item" onclick="nav(2)"><span class="nav-icon">◫</span><span>Balance Sheet</span></div>
+    <div class="nav-item" onclick="nav(3)"><span class="nav-icon">▤</span><span>Trial Balance</span></div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Consolidation</div>
+    <div class="nav-item" onclick="nav(4)"><span class="nav-icon">⇄</span><span>FX Translation</span></div>
+    <div class="nav-item" onclick="nav(5)"><span class="nav-icon">⊘</span><span>IC Eliminations</span></div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Planning</div>
+    <div class="nav-item" onclick="nav(6)"><span class="nav-icon">⊞</span><span>Budget vs Actual</span></div>
+    <div class="nav-item" onclick="nav(7)"><span class="nav-icon">◉</span><span>Headcount & Comp</span></div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Engineering</div>
+    <div class="nav-item" onclick="nav(8)"><span class="nav-icon">◇</span><span>Data Quality</span></div>
+    <div class="nav-item" onclick="nav(9)"><span class="nav-icon">⟳</span><span>Pipeline Status</span></div>
+  </div>
+</div>
+
+<!-- Main -->
+<div class="main">
+<div class="topbar">
+  <span class="topbar-title" id="pageTitle">Dashboard</span>
+  <span class="topbar-sep"></span>
+  <div class="entity-pills">
+    <button class="entity-pill active" onclick="toggleEntity(this)">ALL</button>
+    <button class="entity-pill us" onclick="toggleEntity(this)">US Corp</button>
+    <button class="entity-pill uk" onclick="toggleEntity(this)">UK Ltd</button>
+    <button class="entity-pill de" onclick="toggleEntity(this)">DE GmbH</button>
+    <button class="entity-pill jp" onclick="toggleEntity(this)">JP KK</button>
+  </div>
+  <select class="period-select"><option>Sep 2026</option><option>Aug 2026</option><option>Jul 2026</option><option>Q3 2026</option><option>FY 2026 YTD</option></select>
+  <div class="topbar-right">
+    <span class="status-dot"></span>
+    <span class="status-text">All Systems Operational</span>
+  </div>
+</div>
+
+<div class="content">
+
+<!-- PAGE 0: Dashboard -->
+<div class="page active" id="pg0">
+  <div class="stats g5">
+    <div class="stat"><div class="stat-label">Consolidated Revenue</div><div class="stat-val">$47.2M</div><div class="stat-sub up">↑ 12.3% vs Prior</div></div>
+    <div class="stat"><div class="stat-label">Net Income</div><div class="stat-val">$8.8M</div><div class="stat-sub up">↑ 8.7% vs Prior</div></div>
+    <div class="stat"><div class="stat-label">Net Margin</div><div class="stat-val">18.6%</div><div class="stat-sub up">↑ 0.9pp</div></div>
+    <div class="stat"><div class="stat-label">FTE Headcount</div><div class="stat-val">487</div><div class="stat-sub up">↑ 12 vs Prior</div></div>
+    <div class="stat"><div class="stat-label">Pipeline (Weighted)</div><div class="stat-val">$14.2M</div><div class="stat-sub dn">↓ 3.1% vs Prior</div></div>
+  </div>
+  <div class="grid g23" style="margin-bottom:14px">
+    <div class="card"><div class="card-hdr"><h3>Revenue by Entity — Trailing 6 Months</h3><span class="card-tag">CONSOLIDATED USD</span></div><div class="chart-wrap chart-wrap-lg"><canvas id="revChart"></canvas></div></div>
+    <div class="card"><div class="card-hdr"><h3>Revenue Mix — Sep 2026</h3><span class="card-tag">BY ENTITY</span></div><div class="chart-wrap chart-wrap-lg"><canvas id="mixChart"></canvas></div></div>
+  </div>
+  <div class="grid g3">
+    <div class="card"><div class="card-hdr"><h3>Margin Trend</h3><span class="card-tag">NET %</span></div><div class="chart-wrap"><canvas id="marginChart"></canvas></div></div>
+    <div class="card"><div class="card-hdr"><h3>OpEx Breakdown</h3><span class="card-tag">SEP 2026</span></div><div class="chart-wrap"><canvas id="opexChart"></canvas></div></div>
+    <div class="card"><div class="card-hdr"><h3>Headcount by Entity</h3><span class="card-tag">CURRENT</span></div><div class="chart-wrap"><canvas id="hcChart"></canvas></div></div>
+  </div>
+</div>
+
+<!-- PAGE 1: Consolidated P&L -->
+<div class="page" id="pg1">
+  <div class="card"><div class="card-hdr"><h3>Consolidated Income Statement — September 2026</h3><span class="card-tag">POST-FX // POST-ELIMINATION // USD</span></div>
+  <div class="tbl-wrap"><table><thead><tr><th>Line Item</th><th class="r"><span class="badge badge-us">US Corp</span></th><th class="r"><span class="badge badge-uk">UK Ltd</span></th><th class="r"><span class="badge badge-de">DE GmbH</span></th><th class="r"><span class="badge badge-jp">JP KK</span></th><th class="r"><span class="badge badge-elim">IC Elim</span></th><th class="r"><span class="badge badge-cons">Consolidated</span></th><th class="r">vs Prior</th></tr></thead>
+  <tbody>
+  <tr class="section-row"><td colspan="8">Revenue</td></tr>
+  <tr><td class="lbl">External Revenue</td><td class="r">18,400,000</td><td class="r">12,850,000</td><td class="r">9,720,000</td><td class="r">6,230,000</td><td class="r">—</td><td class="r" style="font-weight:700">47,200,000</td><td class="r pos">+12.3%</td></tr>
+  <tr><td class="indent">Product Revenue</td><td class="r">12,880,000</td><td class="r">8,995,000</td><td class="r">6,804,000</td><td class="r">4,361,000</td><td class="r">—</td><td class="r">33,040,000</td><td class="r pos">+14.1%</td></tr>
+  <tr><td class="indent">Services Revenue</td><td class="r">5,520,000</td><td class="r">3,855,000</td><td class="r">2,916,000</td><td class="r">1,869,000</td><td class="r">—</td><td class="r">14,160,000</td><td class="r pos">+8.2%</td></tr>
+  <tr><td class="lbl">Intercompany Revenue</td><td class="r">2,100,000</td><td class="r">800,000</td><td class="r">450,000</td><td class="r">—</td><td class="r neg">(3,350,000)</td><td class="r">0</td><td class="r">—</td></tr>
+  <tr class="subtotal-row"><td class="lbl">Total Revenue</td><td class="r">20,500,000</td><td class="r">13,650,000</td><td class="r">10,170,000</td><td class="r">6,230,000</td><td class="r neg">(3,350,000)</td><td class="r">47,200,000</td><td class="r pos">+12.3%</td></tr>
+  <tr class="section-row"><td colspan="8">Cost of Revenue</td></tr>
+  <tr><td class="lbl">COGS</td><td class="r">(8,200,000)</td><td class="r">(5,460,000)</td><td class="r">(4,270,000)</td><td class="r">(3,115,000)</td><td class="r pos">1,200,000</td><td class="r">(19,845,000)</td><td class="r neg">+9.8%</td></tr>
+  <tr class="subtotal-row"><td class="lbl">Gross Profit</td><td class="r">12,300,000</td><td class="r">8,190,000</td><td class="r">5,900,000</td><td class="r">3,115,000</td><td class="r neg">(2,150,000)</td><td class="r">27,355,000</td><td class="r pos">+14.2%</td></tr>
+  <tr class="section-row"><td colspan="8">Operating Expenses</td></tr>
+  <tr><td class="lbl">Research & Development</td><td class="r">(4,100,000)</td><td class="r">(2,730,000)</td><td class="r">(1,830,000)</td><td class="r">(1,245,000)</td><td class="r pos">850,000</td><td class="r">(9,055,000)</td><td class="r neg">+11.4%</td></tr>
+  <tr><td class="lbl">Sales & Marketing</td><td class="r">(3,075,000)</td><td class="r">(1,640,000)</td><td class="r">(1,220,000)</td><td class="r">(623,000)</td><td class="r pos">600,000</td><td class="r">(5,958,000)</td><td class="r neg">+7.2%</td></tr>
+  <tr><td class="lbl">General & Administrative</td><td class="r">(2,050,000)</td><td class="r">(820,000)</td><td class="r">(610,000)</td><td class="r">(498,000)</td><td class="r pos">700,000</td><td class="r">(3,278,000)</td><td class="r neg">+5.9%</td></tr>
+  <tr class="subtotal-row"><td class="lbl">Total OpEx</td><td class="r">(9,225,000)</td><td class="r">(5,190,000)</td><td class="r">(3,660,000)</td><td class="r">(2,366,000)</td><td class="r pos">2,150,000</td><td class="r">(18,291,000)</td><td class="r neg">+8.6%</td></tr>
+  <tr class="section-row"><td colspan="8">Below the Line</td></tr>
+  <tr><td class="lbl">FX Gain / (Loss)</td><td class="r">—</td><td class="r neg">(142,000)</td><td class="r pos">87,000</td><td class="r neg">(216,000)</td><td class="r">—</td><td class="r neg">(271,000)</td><td class="r">n/m</td></tr>
+  <tr class="total-row"><td class="lbl">Net Income</td><td class="r pos">3,075,000</td><td class="r pos">2,858,000</td><td class="r pos">2,327,000</td><td class="r pos">533,000</td><td class="r">0</td><td class="r pos">8,793,000</td><td class="r pos">+8.7%</td></tr>
+  <tr><td class="lbl">CTA (OCI)</td><td class="r">—</td><td class="r neg">(318,000)</td><td class="r pos">127,000</td><td class="r neg">(445,000)</td><td class="r">—</td><td class="r neg">(636,000)</td><td class="r">n/m</td></tr>
+  </tbody></table></div></div>
+</div>
+
+<!-- PAGE 2: Balance Sheet -->
+<div class="page" id="pg2">
+  <div class="card"><div class="card-hdr"><h3>Consolidated Balance Sheet — As of September 30, 2026</h3><span class="card-tag">CLOSING RATE // USD</span></div>
+  <div class="tbl-wrap"><table><thead><tr><th>Line Item</th><th class="r"><span class="badge badge-us">US Corp</span></th><th class="r"><span class="badge badge-uk">UK Ltd</span></th><th class="r"><span class="badge badge-de">DE GmbH</span></th><th class="r"><span class="badge badge-jp">JP KK</span></th><th class="r"><span class="badge badge-elim">Elim</span></th><th class="r"><span class="badge badge-cons">Consolidated</span></th></tr></thead>
+  <tbody>
+  <tr class="section-row"><td colspan="7">Assets</td></tr>
+  <tr><td class="lbl">Cash & Equivalents</td><td class="r">14,200,000</td><td class="r">8,340,000</td><td class="r">5,120,000</td><td class="r">2,890,000</td><td class="r">—</td><td class="r">30,550,000</td></tr>
+  <tr><td class="lbl">Accounts Receivable</td><td class="r">22,400,000</td><td class="r">15,200,000</td><td class="r">9,870,000</td><td class="r">5,430,000</td><td class="r neg">(4,200,000)</td><td class="r">48,700,000</td></tr>
+  <tr><td class="lbl">Inventory</td><td class="r">8,600,000</td><td class="r">5,840,000</td><td class="r">4,120,000</td><td class="r">2,350,000</td><td class="r">—</td><td class="r">20,910,000</td></tr>
+  <tr><td class="lbl">PP&E (Net)</td><td class="r">24,800,000</td><td class="r">12,400,000</td><td class="r">7,200,000</td><td class="r">3,100,000</td><td class="r">—</td><td class="r">47,500,000</td></tr>
+  <tr><td class="lbl">Intangibles & Goodwill</td><td class="r">12,400,000</td><td class="r">7,400,000</td><td class="r">3,500,000</td><td class="r">1,100,000</td><td class="r">—</td><td class="r">24,400,000</td></tr>
+  <tr class="subtotal-row"><td class="lbl">Total Assets</td><td class="r">82,400,000</td><td class="r">49,180,000</td><td class="r">29,810,000</td><td class="r">14,870,000</td><td class="r neg">(4,200,000)</td><td class="r">172,060,000</td></tr>
+  <tr class="section-row"><td colspan="7">Liabilities</td></tr>
+  <tr><td class="lbl">Accounts Payable</td><td class="r">12,400,000</td><td class="r">7,200,000</td><td class="r">4,800,000</td><td class="r">2,930,000</td><td class="r pos">(4,200,000)</td><td class="r">23,130,000</td></tr>
+  <tr><td class="lbl">Accrued Liabilities</td><td class="r">6,800,000</td><td class="r">3,540,000</td><td class="r">2,600,000</td><td class="r">1,200,000</td><td class="r">—</td><td class="r">14,140,000</td></tr>
+  <tr><td class="lbl">Long-Term Debt</td><td class="r">15,000,000</td><td class="r">8,000,000</td><td class="r">5,000,000</td><td class="r">3,500,000</td><td class="r">—</td><td class="r">31,500,000</td></tr>
+  <tr class="subtotal-row"><td class="lbl">Total Liabilities</td><td class="r">34,200,000</td><td class="r">18,740,000</td><td class="r">12,400,000</td><td class="r">7,630,000</td><td class="r neg">(4,200,000)</td><td class="r">68,770,000</td></tr>
+  <tr class="section-row"><td colspan="7">Equity</td></tr>
+  <tr><td class="lbl">Shareholders' Equity</td><td class="r">48,200,000</td><td class="r">30,440,000</td><td class="r">17,410,000</td><td class="r">7,240,000</td><td class="r">—</td><td class="r">103,290,000</td></tr>
+  <tr class="total-row"><td class="lbl">Total L + E</td><td class="r">82,400,000</td><td class="r">49,180,000</td><td class="r">29,810,000</td><td class="r">14,870,000</td><td class="r neg">(4,200,000)</td><td class="r">172,060,000</td></tr>
+  <tr><td class="lbl" style="color:var(--green)">A = L + E Check</td><td class="r qi-ok">✓</td><td class="r qi-ok">✓</td><td class="r qi-ok">✓</td><td class="r qi-ok">✓</td><td class="r qi-ok">✓</td><td class="r qi-ok">✓ Balanced</td></tr>
+  </tbody></table></div></div>
+</div>
+
+<!-- PAGE 3: Trial Balance -->
+<div class="page" id="pg3">
+  <div class="stats g4" style="margin-bottom:14px">
+    <div class="stat"><div class="stat-label">US Corp</div><div class="stat-val qi-ok">✓ Balanced</div></div>
+    <div class="stat"><div class="stat-label">UK Ltd</div><div class="stat-val qi-ok">✓ Balanced</div></div>
+    <div class="stat"><div class="stat-label">DE GmbH</div><div class="stat-val qi-ok">✓ Balanced</div></div>
+    <div class="stat"><div class="stat-label">JP KK</div><div class="stat-val qi-ok">✓ Balanced</div></div>
+  </div>
+  <div class="card"><div class="card-hdr"><h3>Entity-Level Trial Balance Summary</h3><span class="card-tag">LOCAL CURRENCY -> USD TRANSLATED</span></div>
+  <div class="tbl-wrap"><table><thead><tr><th>Entity</th><th>Functional Ccy</th><th class="r">Total Debits (Local)</th><th class="r">Total Credits (Local)</th><th class="r">Net (Local)</th><th class="r">Total Debits (USD)</th><th class="r">Total Credits (USD)</th><th class="r">Net (USD)</th><th>Recon</th></tr></thead>
+  <tbody>
+  <tr><td class="lbl"><span class="badge badge-us">US Corp</span></td><td>USD</td><td class="r">142,800,000</td><td class="r">(142,800,000)</td><td class="r">0</td><td class="r">142,800,000</td><td class="r">(142,800,000)</td><td class="r">0</td><td class="qi-ok">✓ Zero</td></tr>
+  <tr><td class="lbl"><span class="badge badge-uk">UK Ltd</span></td><td>GBP</td><td class="r">£86,420,000</td><td class="r">(£86,420,000)</td><td class="r">0</td><td class="r">109,643,000</td><td class="r">(109,643,000)</td><td class="r">0</td><td class="qi-ok">✓ Zero</td></tr>
+  <tr><td class="lbl"><span class="badge badge-de">DE GmbH</span></td><td>EUR</td><td class="r">€58,210,000</td><td class="r">(€58,210,000)</td><td class="r">0</td><td class="r">64,031,000</td><td class="r">(64,031,000)</td><td class="r">0</td><td class="qi-ok">✓ Zero</td></tr>
+  <tr><td class="lbl"><span class="badge badge-jp">JP KK</span></td><td>JPY</td><td class="r">¥4,120,000,000</td><td class="r">(¥4,120,000,000)</td><td class="r">0</td><td class="r">28,107,000</td><td class="r">(28,107,000)</td><td class="r">0</td><td class="qi-ok">✓ Zero</td></tr>
+  </tbody></table></div></div>
+</div>
+
+<!-- PAGE 4: FX Rates -->
+<div class="page" id="pg4">
+  <div class="grid g2" style="margin-bottom:14px">
+    <div class="card"><div class="card-hdr"><h3>FX Rates — September 2026</h3><span class="card-tag">APPLIED TO TRANSLATION</span></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Pair</th><th class="r">Closing (BS)</th><th class="r">Average (P&L)</th><th class="r">Prior Close</th><th class="r">Movement</th></tr></thead>
+    <tbody>
+    <tr><td class="lbl">GBP/USD</td><td class="r" style="color:var(--yellow)">1.2740</td><td class="r" style="color:var(--yellow)">1.2685</td><td class="r">1.2810</td><td class="r neg">-0.55%</td></tr>
+    <tr><td class="lbl">EUR/USD</td><td class="r" style="color:var(--yellow)">1.1000</td><td class="r" style="color:var(--yellow)">1.0945</td><td class="r">1.0920</td><td class="r pos">+0.73%</td></tr>
+    <tr><td class="lbl">JPY/USD</td><td class="r" style="color:var(--yellow)">0.006822</td><td class="r" style="color:var(--yellow)">0.006798</td><td class="r">0.006901</td><td class="r neg">-1.14%</td></tr>
+    </tbody></table></div></div>
+    <div class="card"><div class="card-hdr"><h3>CTA Impact by Entity</h3><span class="card-tag">OCI LINE</span></div>
+    <div class="tbl-wrap"><table><thead><tr><th>Entity</th><th class="r">BS at Close</th><th class="r">BS at Prior</th><th class="r">CTA</th></tr></thead>
+    <tbody>
+    <tr><td class="lbl"><span class="badge badge-uk">UK Ltd</span></td><td class="r">49,180,000</td><td class="r">49,498,000</td><td class="r neg">(318,000)</td></tr>
+    <tr><td class="lbl"><span class="badge badge-de">DE GmbH</span></td><td class="r">29,810,000</td><td class="r">29,683,000</td><td class="r pos">127,000</td></tr>
+    <tr><td class="lbl"><span class="badge badge-jp">JP KK</span></td><td class="r">14,870,000</td><td class="r">15,315,000</td><td class="r neg">(445,000)</td></tr>
+    <tr class="total-row"><td class="lbl">Total CTA</td><td class="r"></td><td class="r"></td><td class="r neg">(636,000)</td></tr>
+    </tbody></table></div></div>
+  </div>
+  <div class="card"><div class="card-hdr"><h3>FX Rate History — GBP/USD</h3><span class="card-tag">TRAILING 6 MONTHS</span></div><div class="chart-wrap chart-wrap-lg"><canvas id="fxChart"></canvas></div></div>
+</div>
+
+<!-- PAGE 5: IC Eliminations -->
+<div class="page" id="pg5">
+  <div class="stats g3" style="margin-bottom:14px">
+    <div class="stat"><div class="stat-label">IC Revenue Eliminated</div><div class="stat-val">$3.35M</div></div>
+    <div class="stat"><div class="stat-label">IC AR/AP Eliminated</div><div class="stat-val">$4.20M</div></div>
+    <div class="stat"><div class="stat-label">Net After Elimination</div><div class="stat-val qi-ok">$0</div><div class="stat-sub up">✓ Nets to Zero</div></div>
+  </div>
+  <div class="card"><div class="card-hdr"><h3>Intercompany Elimination Detail</h3><span class="card-tag">P&L ELIMINATIONS</span></div>
+  <div class="tbl-wrap"><table><thead><tr><th>IC Pair</th><th>Type</th><th class="r">Entity A (Rev)</th><th class="r">Entity B (Exp)</th><th class="r">Difference</th><th>Status</th></tr></thead>
+  <tbody>
+  <tr><td class="lbl">US Corp → UK Ltd</td><td>Mgmt Fee</td><td class="r">1,400,000</td><td class="r">(1,400,000)</td><td class="r">0</td><td><span class="badge badge-ok">✓ Matched</span></td></tr>
+  <tr><td class="lbl">US Corp → DE GmbH</td><td>IP License</td><td class="r">700,000</td><td class="r">(700,000)</td><td class="r">0</td><td><span class="badge badge-ok">✓ Matched</span></td></tr>
+  <tr><td class="lbl">UK Ltd → DE GmbH</td><td>Shared Svc</td><td class="r">350,000</td><td class="r">(350,000)</td><td class="r">0</td><td><span class="badge badge-ok">✓ Matched</span></td></tr>
+  <tr><td class="lbl">UK Ltd → JP KK</td><td>Resale</td><td class="r">450,000</td><td class="r">(450,000)</td><td class="r">0</td><td><span class="badge badge-ok">✓ Matched</span></td></tr>
+  <tr><td class="lbl">US Corp → JP KK</td><td>Tech Svc</td><td class="r">450,000</td><td class="r">(450,000)</td><td class="r">0</td><td><span class="badge badge-ok">✓ Matched</span></td></tr>
+  <tr class="total-row"><td class="lbl">Total</td><td></td><td class="r">3,350,000</td><td class="r">(3,350,000)</td><td class="r" style="color:var(--green)">0</td><td><span class="badge badge-ok">✓ All Net Zero</span></td></tr>
+  </tbody></table></div></div>
+</div>
+
+<!-- PAGE 6: Budget vs Actual -->
+<div class="page" id="pg6">
+  <div class="card"><div class="card-hdr"><h3>Budget vs Actual — September 2026</h3><span class="card-tag">CONSOLIDATED USD</span></div>
+  <div class="tbl-wrap"><table><thead><tr><th>Line Item</th><th class="r">Actual</th><th class="r">Budget</th><th class="r">Variance $</th><th class="r">Variance %</th><th>Status</th></tr></thead>
+  <tbody>
+  <tr class="section-row"><td colspan="6">Revenue</td></tr>
+  <tr><td class="lbl">Total Revenue</td><td class="r">47,200,000</td><td class="r">45,000,000</td><td class="r pos">2,200,000</td><td class="r pos">+4.9%</td><td><span class="badge badge-ok">Favorable</span></td></tr>
+  <tr class="section-row"><td colspan="6">Expenses</td></tr>
+  <tr><td class="lbl">COGS</td><td class="r">(19,845,000)</td><td class="r">(19,200,000)</td><td class="r neg">(645,000)</td><td class="r neg">+3.4%</td><td><span class="badge badge-warn">Over</span></td></tr>
+  <tr><td class="lbl">R&D</td><td class="r">(9,055,000)</td><td class="r">(9,500,000)</td><td class="r pos">445,000</td><td class="r pos">-4.7%</td><td><span class="badge badge-ok">Under</span></td></tr>
+  <tr><td class="lbl">Sales & Marketing</td><td class="r">(5,958,000)</td><td class="r">(5,800,000)</td><td class="r neg">(158,000)</td><td class="r neg">+2.7%</td><td><span class="badge badge-warn">Over</span></td></tr>
+  <tr><td class="lbl">G&A</td><td class="r">(3,278,000)</td><td class="r">(3,400,000)</td><td class="r pos">122,000</td><td class="r pos">-3.6%</td><td><span class="badge badge-ok">Under</span></td></tr>
+  <tr class="total-row"><td class="lbl">Net Income</td><td class="r pos">8,793,000</td><td class="r">6,900,000</td><td class="r pos">1,893,000</td><td class="r pos">+27.4%</td><td><span class="badge badge-ok">Favorable</span></td></tr>
+  </tbody></table></div></div>
+  <div class="card" style="margin-top:14px"><div class="card-hdr"><h3>Budget vs Actual Trend</h3><span class="card-tag">REVENUE // 6 MONTHS</span></div><div class="chart-wrap chart-wrap-lg"><canvas id="bvaChart"></canvas></div></div>
+</div>
+
+<!-- PAGE 7: Headcount -->
+<div class="page" id="pg7">
+  <div class="stats g4" style="margin-bottom:14px">
+    <div class="stat"><div class="stat-label">Total FTE</div><div class="stat-val">487</div><div class="stat-sub up">↑ 12 new hires</div></div>
+    <div class="stat"><div class="stat-label">Avg Comp (Annual)</div><div class="stat-val">$127K</div><div class="stat-sub up">↑ 3.2% YoY</div></div>
+    <div class="stat"><div class="stat-label">Monthly Payroll</div><div class="stat-val">$5.16M</div></div>
+    <div class="stat"><div class="stat-label">Revenue / FTE</div><div class="stat-val">$96.9K</div><div class="stat-sub up">↑ 8.1%</div></div>
+  </div>
+  <div class="card"><div class="card-hdr"><h3>Headcount by Entity & Department</h3><span class="card-tag">CURRENT FTE</span></div>
+  <div class="tbl-wrap"><table><thead><tr><th>Department</th><th class="r"><span class="badge badge-us">US</span></th><th class="r"><span class="badge badge-uk">UK</span></th><th class="r"><span class="badge badge-de">DE</span></th><th class="r"><span class="badge badge-jp">JP</span></th><th class="r">Total</th><th class="r">Avg Comp</th></tr></thead>
+  <tbody>
+  <tr><td class="lbl">Engineering</td><td class="r">82</td><td class="r">45</td><td class="r">38</td><td class="r">22</td><td class="r" style="font-weight:700">187</td><td class="r">$142K</td></tr>
+  <tr><td class="lbl">Sales & Marketing</td><td class="r">48</td><td class="r">28</td><td class="r">18</td><td class="r">12</td><td class="r" style="font-weight:700">106</td><td class="r">$118K</td></tr>
+  <tr><td class="lbl">Customer Success</td><td class="r">30</td><td class="r">22</td><td class="r">14</td><td class="r">10</td><td class="r" style="font-weight:700">76</td><td class="r">$95K</td></tr>
+  <tr><td class="lbl">Finance & Operations</td><td class="r">22</td><td class="r">12</td><td class="r">8</td><td class="r">6</td><td class="r" style="font-weight:700">48</td><td class="r">$135K</td></tr>
+  <tr><td class="lbl">Product & Design</td><td class="r">24</td><td class="r">15</td><td class="r">10</td><td class="r">5</td><td class="r" style="font-weight:700">54</td><td class="r">$138K</td></tr>
+  <tr><td class="lbl">Executive & Admin</td><td class="r">8</td><td class="r">4</td><td class="r">2</td><td class="r">2</td><td class="r" style="font-weight:700">16</td><td class="r">$210K</td></tr>
+  <tr class="total-row"><td class="lbl">Total</td><td class="r">214</td><td class="r">126</td><td class="r">90</td><td class="r">57</td><td class="r">487</td><td class="r">$127K</td></tr>
+  </tbody></table></div></div>
+</div>
+
+<!-- PAGE 8: Data Quality -->
+<div class="page" id="pg8">
+  <div class="stats g5" style="margin-bottom:14px">
+    <div class="stat"><div class="stat-label">Freshness</div><div class="stat-val qi-ok" style="font-size:16px">✓ All Fresh</div></div>
+    <div class="stat"><div class="stat-label">Schema</div><div class="stat-val qi-ok" style="font-size:16px">✓ No Drift</div></div>
+    <div class="stat"><div class="stat-label">Referential</div><div class="stat-val qi-ok" style="font-size:16px">✓ 0 Orphans</div></div>
+    <div class="stat"><div class="stat-label">TB Recon</div><div class="stat-val qi-ok" style="font-size:16px">✓ 4/4 Pass</div></div>
+    <div class="stat"><div class="stat-label">Uniqueness</div><div class="stat-val qi-ok" style="font-size:16px">✓ No Dupes</div></div>
+  </div>
+  <div class="card"><div class="card-hdr"><h3>Data Quality Check Log</h3><span class="card-tag">LAST RUN: SEP 17, 06:30 UTC</span></div>
+  <div class="tbl-wrap"><table><thead><tr><th>Check</th><th>Scope</th><th>Rule</th><th class="r">Records</th><th class="r">Failures</th><th>Status</th><th>Last Run</th></tr></thead>
+  <tbody>
+  <tr><td class="lbl">Freshness</td><td>All sources</td><td>Load within 24h</td><td class="r">7</td><td class="r pos">0</td><td><span class="badge badge-ok">Pass</span></td><td>06:30 UTC</td></tr>
+  <tr><td class="lbl">Schema</td><td>All tables</td><td>No new/missing columns</td><td class="r">14</td><td class="r pos">0</td><td><span class="badge badge-ok">Pass</span></td><td>06:30 UTC</td></tr>
+  <tr><td class="lbl">FK Integrity</td><td>Fact tables</td><td>All FKs exist in dims</td><td class="r">32,263</td><td class="r pos">0</td><td><span class="badge badge-ok">Pass</span></td><td>06:31 UTC</td></tr>
+  <tr><td class="lbl">TB Recon (US)</td><td>US Corp</td><td>Debits = Credits</td><td class="r">12,847</td><td class="r pos">0</td><td><span class="badge badge-ok">Pass</span></td><td>06:32 UTC</td></tr>
+  <tr><td class="lbl">TB Recon (UK)</td><td>UK Ltd</td><td>Debits = Credits</td><td class="r">8,423</td><td class="r pos">0</td><td><span class="badge badge-ok">Pass</span></td><td>06:32 UTC</td></tr>
+  <tr><td class="lbl">TB Recon (DE)</td><td>DE GmbH</td><td>Debits = Credits</td><td class="r">6,102</td><td class="r pos">0</td><td><span class="badge badge-ok">Pass</span></td><td>06:32 UTC</td></tr>
+  <tr><td class="lbl">TB Recon (JP)</td><td>JP KK</td><td>Debits = Credits</td><td class="r">4,891</td><td class="r pos">0</td><td><span class="badge badge-ok">Pass</span></td><td>06:33 UTC</td></tr>
+  <tr><td class="lbl">PK Uniqueness</td><td>All tables</td><td>No duplicate PKs</td><td class="r">32,263</td><td class="r pos">0</td><td><span class="badge badge-ok">Pass</span></td><td>06:33 UTC</td></tr>
+  <tr><td class="lbl">Not-Null</td><td>Required fields</td><td>No nulls in required</td><td class="r">32,263</td><td class="r pos">0</td><td><span class="badge badge-ok">Pass</span></td><td>06:33 UTC</td></tr>
+  <tr><td class="lbl">IC Matching</td><td>All pairs</td><td>Receivable = Payable</td><td class="r">5</td><td class="r pos">0</td><td><span class="badge badge-ok">Pass</span></td><td>06:34 UTC</td></tr>
+  </tbody></table></div></div>
+</div>
+
+<!-- PAGE 9: Pipeline Status -->
+<div class="page" id="pg9">
+  <div class="card"><div class="card-hdr"><h3>Source System Ingestion Status</h3><span class="card-tag">LAST SYNC CYCLE</span></div>
+  <div class="tbl-wrap"><table><thead><tr><th>Source</th><th>Type</th><th>Entity</th><th>Auth</th><th>Last Sync</th><th class="r">Records</th><th class="r">Duration</th><th class="r">Retries</th><th>Status</th></tr></thead>
+  <tbody>
+  <tr><td class="lbl">NetSuite</td><td>ERP / GL</td><td><span class="badge badge-us">US</span></td><td>OAuth 2.0</td><td>Sep 17, 06:00</td><td class="r">12,847</td><td class="r">4.2s</td><td class="r">0</td><td><span class="badge badge-ok">✓ Fresh</span></td></tr>
+  <tr><td class="lbl">Xero</td><td>ERP / GL</td><td><span class="badge badge-uk">UK</span></td><td>OAuth 2.0</td><td>Sep 17, 06:15</td><td class="r">8,423</td><td class="r">3.8s</td><td class="r">0</td><td><span class="badge badge-ok">✓ Fresh</span></td></tr>
+  <tr><td class="lbl">Xero</td><td>ERP / GL</td><td><span class="badge badge-de">DE</span></td><td>OAuth 2.0</td><td>Sep 17, 06:15</td><td class="r">6,102</td><td class="r">3.1s</td><td class="r">0</td><td><span class="badge badge-ok">✓ Fresh</span></td></tr>
+  <tr><td class="lbl">freee</td><td>ERP / GL</td><td><span class="badge badge-jp">JP</span></td><td>OAuth 2.0</td><td>Sep 17, 07:00</td><td class="r">4,891</td><td class="r">5.6s</td><td class="r">1</td><td><span class="badge badge-ok">✓ Fresh</span></td></tr>
+  <tr><td class="lbl">Salesforce</td><td>CRM</td><td>Global</td><td>OAuth 2.0</td><td>Sep 17, 06:30</td><td class="r">2,340</td><td class="r">6.1s</td><td class="r">0</td><td><span class="badge badge-ok">✓ Fresh</span></td></tr>
+  <tr><td class="lbl">HubSpot</td><td>CRM / Mktg</td><td>Global</td><td>API Key</td><td>Sep 17, 06:45</td><td class="r">1,205</td><td class="r">3.4s</td><td class="r">0</td><td><span class="badge badge-ok">✓ Fresh</span></td></tr>
+  <tr><td class="lbl">BambooHR</td><td>HRIS</td><td>Global</td><td>API Key</td><td>Sep 17, 07:00</td><td class="r">487</td><td class="r">2.3s</td><td class="r">0</td><td><span class="badge badge-ok">✓ Fresh</span></td></tr>
+  </tbody></table></div></div>
+  <div class="card" style="margin-top:14px"><div class="card-hdr"><h3>Sync History — Records Ingested</h3><span class="card-tag">TRAILING 7 DAYS</span></div><div class="chart-wrap chart-wrap-lg"><canvas id="syncChart"></canvas></div></div>
+</div>
+
+</div></div></div>
+
+<script>
+const pageTitles = ['Dashboard','Consolidated P&L','Balance Sheet','Trial Balance','FX Translation','IC Eliminations','Budget vs Actual','Headcount & Comp','Data Quality','Pipeline Status'];
+
+function nav(n) {
+  document.querySelectorAll('.nav-item').forEach((el,i)=>el.classList.toggle('active',i===n));
+  document.querySelectorAll('.page').forEach((el,i)=>el.classList.toggle('active',i===n));
+  document.getElementById('pageTitle').textContent = pageTitles[n];
+  if(n===0) initDashCharts();
+  if(n===4) initFxChart();
+  if(n===6) initBvaChart();
+  if(n===9) initSyncChart();
+}
+
+function toggleEntity(el) {
+  document.querySelectorAll('.entity-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+}
+
+const cBase = {responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#6c7086',font:{family:'Inter',size:10}},position:'bottom'},tooltip:{backgroundColor:'#1a1e28',borderColor:'#252a36',borderWidth:1,titleFont:{family:'Inter'},bodyFont:{family:'IBM Plex Mono',size:11}}},scales:{x:{grid:{color:'#252a36'},ticks:{color:'#6c7086',font:{family:'Inter',size:10}}},y:{grid:{color:'#252a36'},ticks:{color:'#6c7086',font:{family:'IBM Plex Mono',size:10}}}}};
+const months = ['Apr','May','Jun','Jul','Aug','Sep'];
+
+let charts = {};
+function initDashCharts() {
+  if(charts.rev) return;
+  charts.rev = new Chart(document.getElementById('revChart'),{type:'bar',data:{labels:months,datasets:[
+    {label:'US Corp',data:[16.2,16.8,17.1,17.5,17.9,18.4],backgroundColor:'rgba(129,140,248,0.7)'},
+    {label:'UK Ltd',data:[11.2,11.5,11.8,12.1,12.5,12.85],backgroundColor:'rgba(244,114,182,0.7)'},
+    {label:'DE GmbH',data:[8.4,8.7,9.0,9.2,9.5,9.72],backgroundColor:'rgba(251,191,36,0.7)'},
+    {label:'JP KK',data:[5.2,5.4,5.6,5.8,6.0,6.23],backgroundColor:'rgba(52,211,153,0.7)'}
+  ]},options:{...cBase,scales:{...cBase.scales,x:{...cBase.scales.x,stacked:true},y:{...cBase.scales.y,stacked:true,ticks:{...cBase.scales.y.ticks,callback:v=>'$'+v+'M'}}}}});
+
+  charts.mix = new Chart(document.getElementById('mixChart'),{type:'doughnut',data:{labels:['US Corp','UK Ltd','DE GmbH','JP KK'],datasets:[{data:[18.4,12.85,9.72,6.23],backgroundColor:['rgba(129,140,248,0.8)','rgba(244,114,182,0.8)','rgba(251,191,36,0.8)','rgba(52,211,153,0.8)'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#6c7086',font:{family:'Inter',size:10}},position:'right'}}}});
+
+  charts.margin = new Chart(document.getElementById('marginChart'),{type:'line',data:{labels:months,datasets:[{label:'Net Margin %',data:[16.8,17.1,17.5,17.9,18.2,18.6],borderColor:'#818cf8',backgroundColor:'rgba(129,140,248,0.1)',fill:true,tension:0.3,pointRadius:3}]},options:{...cBase,scales:{...cBase.scales,y:{...cBase.scales.y,ticks:{...cBase.scales.y.ticks,callback:v=>v+'%'}}}}});
+
+  charts.opex = new Chart(document.getElementById('opexChart'),{type:'bar',data:{labels:['R&D','S&M','G&A'],datasets:[{data:[9.05,5.96,3.28],backgroundColor:['rgba(129,140,248,0.7)','rgba(244,114,182,0.7)','rgba(251,191,36,0.7)'],borderWidth:0}]},options:{...cBase,indexAxis:'y',plugins:{...cBase.plugins,legend:{display:false}},scales:{x:{...cBase.scales.x,ticks:{...cBase.scales.x.ticks,callback:v=>'$'+v+'M'}},y:cBase.scales.y}}});
+
+  charts.hc = new Chart(document.getElementById('hcChart'),{type:'bar',data:{labels:['US','UK','DE','JP'],datasets:[{data:[214,126,90,57],backgroundColor:['rgba(129,140,248,0.7)','rgba(244,114,182,0.7)','rgba(251,191,36,0.7)','rgba(52,211,153,0.7)'],borderWidth:0}]},options:{...cBase,plugins:{...cBase.plugins,legend:{display:false}}}});
+}
+
+function initFxChart() {
+  if(charts.fx) return;
+  charts.fx = new Chart(document.getElementById('fxChart'),{type:'line',data:{labels:months,datasets:[
+    {label:'GBP/USD',data:[1.2650,1.2720,1.2690,1.2810,1.2780,1.2740],borderColor:'#f472b6',tension:0.3,pointRadius:3},
+    {label:'EUR/USD',data:[1.0840,1.0880,1.0910,1.0920,1.0960,1.1000],borderColor:'#fbbf24',tension:0.3,pointRadius:3},
+  ]},options:cBase});
+}
+
+function initBvaChart() {
+  if(charts.bva) return;
+  charts.bva = new Chart(document.getElementById('bvaChart'),{type:'bar',data:{labels:months,datasets:[
+    {label:'Actual Revenue',data:[38.2,39.8,41.0,42.5,44.8,47.2],backgroundColor:'rgba(129,140,248,0.8)'},
+    {label:'Budget Revenue',data:[37.0,38.5,40.0,41.5,43.0,45.0],backgroundColor:'rgba(129,140,248,0.25)',borderColor:'rgba(129,140,248,0.6)',borderWidth:1}
+  ]},options:{...cBase,scales:{...cBase.scales,y:{...cBase.scales.y,ticks:{...cBase.scales.y.ticks,callback:v=>'$'+v+'M'}}}}});
+}
+
+function initSyncChart() {
+  if(charts.sync) return;
+  const days = ['Sep 11','Sep 12','Sep 13','Sep 14','Sep 15','Sep 16','Sep 17'];
+  charts.sync = new Chart(document.getElementById('syncChart'),{type:'bar',data:{labels:days,datasets:[
+    {label:'ERP Records',data:[31200,31450,31300,31800,32100,32050,32263],backgroundColor:'rgba(129,140,248,0.7)'},
+    {label:'CRM Records',data:[3400,3420,3380,3500,3520,3540,3545],backgroundColor:'rgba(52,211,153,0.7)'},
+    {label:'HRIS Records',data:[485,485,486,486,487,487,487],backgroundColor:'rgba(251,191,36,0.7)'}
+  ]},options:{...cBase,scales:{...cBase.scales,x:{...cBase.scales.x,stacked:true},y:{...cBase.scales.y,stacked:true}}}});
+}
+
+initDashCharts();
+</script>
+</body>
+</html>
