@@ -1,0 +1,20 @@
+{
+  "name": "financial-consolidation-demo",
+  "version": "1.0.0",
+  "description": "Multi-Entity Financial Consolidation Engine - Interactive Demo",
+  "private": true,
+  "scripts": {
+    "dev": "node init && npx serve public -l 3000",
+    "start": "node init && npx serve public",
+    "build": "node init && echo 'Static site - no build step required'"
+  },
+  "keywords": [
+    "finance",
+    "consolidation",
+    "bigquery",
+    "multi-entity",
+    "fx-translation"
+  ],
+  "author": "Josinaldo",
+  "license": "UNLICENSED"
+}
